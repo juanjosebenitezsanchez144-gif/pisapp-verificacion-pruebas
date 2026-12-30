@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light">
+  <title>Verificación de constancias | PISApp-PRUEBAS</title>
+  <style>
+    :root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#182940;background:#eff3f9;line-height:1.5}
+    *{box-sizing:border-box} body{margin:0;min-height:100vh}
+    .top{background:#173f72;color:white;padding:20px max(22px,calc((100% - 850px)/2));box-shadow:0 3px 16px #173f721d}
+    .brand{font-size:27px;font-weight:800;letter-spacing:-.6px}.tagline{font-size:13px;color:#d1e5ff}
+    .wrap{max-width:850px;margin:32px auto;padding:0 17px}
+    .panel{background:white;border:1px solid #e0e6ef;border-radius:18px;padding:32px;box-shadow:0 10px 36px #20375212}
+    h1{font-size:clamp(23px,4vw,30px);line-height:1.2;margin:0 0 16px;color:#173f72}
+    .flag{display:inline-block;background:#fff0d4;color:#80500b;border:1px solid #eec981;border-radius:7px;padding:8px 12px;font-size:12px;font-weight:800;letter-spacing:.5px;margin-bottom:18px}
+    .status{padding:16px 18px;border-radius:12px;background:#e8f6ee;color:#17613b;border:1px solid #b4dec6;font-size:17px;font-weight:750}
+    .status.error{background:#fff0ee;color:#8d342b;border-color:#f0c5bd}
+    .status.muted{background:#edf3fb;color:#294b74;border-color:#d5e1f1}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:13px;margin-top:22px}
+    .field{border:1px solid #e1e7ef;border-radius:12px;padding:12px 15px;min-width:0;background:#fbfcfe}
+    .field.wide{grid-column:1/-1}.key{display:block;font-size:12px;color:#64748b;margin-bottom:4px}.val{display:block;font-size:16px;font-weight:750;overflow-wrap:anywhere}
+    .explain{margin:22px 0 0;font-size:14px;color:#50617a}
+    .footer{text-align:center;font-size:12px;color:#67768b;margin:23px 0 35px}
+    .small{font-size:13px;color:#67768b;margin-top:16px}
+    [hidden]{display:none!important}
+    @media(max-width:580px){.wrap{margin:20px auto}.panel{padding:21px 18px}.grid{grid-template-columns:1fr}.field.wide{grid-column:auto}}
+  </style>
+</head>
+<body>
+  <header class="top"><div class="brand">PISApp</div><div class="tagline">Consulta pública de registros de capacitación · Entorno de pruebas</div></header>
+  <main class="wrap">
+    <article class="panel" aria-live="polite">
+      <h1>Verificación de constancia</h1>
+      <div class="flag">PRUEBA SIN VALIDEZ OFICIAL</div>
+      <div id="status" class="status muted" role="status">Consultando el registro de prueba…</div>
+      <section id="details" hidden>
+        <div class="grid">
+          <div class="field wide"><span class="key">Participante</span><span id="participante" class="val"></span></div>
+          <div class="field"><span class="key">Curso</span><span id="curso" class="val"></span></div>
+          <div class="field"><span class="key">Calificación</span><span id="calificacion" class="val"></span></div>
+          <div class="field wide"><span class="key">Grupo / folio</span><span id="grupo" class="val"></span></div>
+          <div class="field"><span class="key">Fecha de acreditación</span><span id="fecha" class="val"></span></div>
+          <div class="field"><span class="key">Tipo de consulta</span><span class="val">Registro ficticio</span></div>
+        </div>
+        <p class="explain">Este resultado confirma únicamente que un registro de capacitación ficticio se encuentra en la base de pruebas. <strong>No comprueba firmas, sellos ni expedición institucional de una constancia.</strong></p>
+      </section>
+      <p id="help" class="small">Los códigos de verificación se consultan al escanear el QR de una constancia de prueba.</p>
+    </article>
+    <footer class="footer">PISApp-PRUEBAS · Sitio de demostración independiente del sistema institucional.</footer>
+  </main>
+  <script>
+    'use strict';
+    // Solo la clave PUBLICABLE del proyecto de pruebas. Nunca colocar service_role ni sb_secret_ aquí.
+    const PROYECTO = 'vzgfefxaxgnifsnrqgbn';
+    const CLAVE_PUBLICA = 'sb_publishable_5Fv7nxyDzp_gDNdo4wapIA_L_TPn2zR';
+    const API = `https://${PROYECTO}.supabase.co/rest/v1/rpc/verificar_constancia_pruebas`;
+    const status = document.getElementById('status');
+    const details = document.getElementById('details');
+    const help = document.getElementById('help');
+    const token = new URLSearchParams(window.location.search).get('token') || '';
+    const valido = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    const state = (mensaje, tipo='muted') => { status.textContent = mensaje; status.className='status '+tipo; };
+    const value = (id, v) => { document.getElementById(id).textContent = String(v ?? 'No disponible'); };
+    const formatoFecha = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? `${v.slice(8,10)}/${v.slice(5,7)}/${v.slice(0,4)}` : String(v ?? 'No disponible');
+    async function consultar(){
+      if(!token){state('Escanea el código QR de una constancia de prueba para consultar su registro.');return;}
+      if(!valido.test(token)){state('El código de verificación no tiene un formato válido.','error');return;}
+      try {
+        const res = await fetch(API,{
+          method:'POST',
+          headers:{'apikey':CLAVE_PUBLICA,'content-type':'application/json'},
+          body:JSON.stringify({p_token:token}),
+          cache:'no-store',referrerPolicy:'no-referrer',mode:'cors'
+        });
+        if(!res.ok) throw new Error('HTTP '+res.status);
+        const datos = await res.json();
+        if(!datos || datos.encontrada !== true){state('No se encontró un registro acreditado vigente para este código.','error');return;}
+        value('participante',datos.participante);
+        value('curso',datos.curso);
+        value('calificacion',datos.calificacion);
+        value('grupo',datos.grupo);
+        value('fecha',formatoFecha(datos.fecha_acreditacion));
+        details.hidden=false;
+        help.hidden=true;
+        state('Registro ficticio localizado en la base de pruebas.','');
+      } catch(e){
+        console.error('Error de consulta de verificación:',e);
+        state('No fue posible consultar Supabase. No se ha confirmado el registro.','error');
+      }
+    }
+    consultar();
+  </script>
+</body>
+</html>
